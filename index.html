@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>三宮マップ - 現在地表示付き</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-extra-markers/dist/css/leaflet.extra-markers.min.css">
+    <script src="https://unpkg.com/leaflet-extra-markers/dist/js/leaflet.extra-markers.min.js"></script>
+
+
+    <style>
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+        .delete-button {
+            display: block;
+            margin-top: 5px;
+            padding: 5px 10px;
+            background-color: #f44336;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            text-align: center;
+            font-weight: bold;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .delete-button:hover {
+            background-color: #d32f2f;
+        }
+        #icon-selection {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            z-index: 1000;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            display: none;
+            text-align: center;
+            min-width: 250px;
+        }
+        #icon-selection-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        #icon-selection button {
+            margin: 10px 5px;
+            padding: 10px 15px;
+            font-size: 16px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        #icon-selection button:hover {
+            background-color: #eee;
+        }
+        #cancel-button {
+            background: none;
+            border: none;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+            padding: 0 5px;
+            line-height: 1;
+        }
+        #cancel-button:hover {
+            color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+
+    <div id="icon-selection">
+        <div id="icon-selection-header">
+            <h3>設置するものを選択してください</h3>
+            <button id="cancel-button" onclick="cancelSelection()">×</button>
+        </div>
+        <div>
+            <button onclick="selectIcon('pin')"><i class="fas fa-map-marker-alt"></i> ピン</button>
+            <button onclick="selectIcon('trash')"><i class="fas fa-trash-alt"></i> ゴミ箱</button>
+            <button onclick="selectIcon('vending')"><i class="fas fa-mug-hot"></i> 自販機</button>
+        </div>
+    </div>
+
+
+    <script>
+        const sannomiya = [34.6951, 135.1978];
+        const map = L.map('map').setView(sannomiya, 15);
+
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+
+        const markers = [];
+        let tempLatLng = null;
+
+
+        const icons = {
+            pin: L.ExtraMarkers.icon({
+                icon: 'fa-map-marker-alt',
+                markerColor: 'blue',
+                shape: 'circle',
+                prefix: 'fa'
+            }),
+            trash: L.ExtraMarkers.icon({
+                icon: 'fa-trash-alt',
+                markerColor: 'green',
+                shape: 'square',
+                prefix: 'fa'
+            }),
+            vending: L.ExtraMarkers.icon({
+                icon: 'fa-mug-hot',
+                markerColor: 'orange',
+                shape: 'penta',
+                prefix: 'fa'
+            })
+        };
+
+
+        function deleteMarker(marker) {
+            map.removeLayer(marker);
+            const index = markers.indexOf(marker);
+            if (index > -1) markers.splice(index, 1);
+        }
+
+
+        window.deletePin = function(lat, lng) {
+            const tolerance = 0.000001;
+            const markerToDelete = markers.find(m =>
+                Math.abs(m.getLatLng().lat - lat) < tolerance &&
+                Math.abs(m.getLatLng().lng - lng) < tolerance
+            );
+            if (markerToDelete) {
+                deleteMarker(markerToDelete);
+                map.closePopup();
+            }
+        };
+
+
+        window.cancelSelection = function() {
+            document.getElementById('icon-selection').style.display = 'none';
+            tempLatLng = null;
+        }
+
+
+        window.selectIcon = function(iconType) {
+            document.getElementById('icon-selection').style.display = 'none';
+            if (!tempLatLng) return;
+
+
+            const lat = tempLatLng.lat;
+            const lng = tempLatLng.lng;
+            tempLatLng = null;
+
+
+            let itemName = '';
+            if (iconType === 'pin') itemName = 'ピン';
+            else if (iconType === 'trash') itemName = 'ゴミ箱';
+            else if (iconType === 'vending') itemName = '自販機';
+
+
+            const memo = prompt(`${itemName}のメモを残しますか？`);
+            const displayMemo = memo ? memo : "(メモなし)";
+
+
+            const marker = L.marker([lat, lng], { icon: icons[iconType] }).addTo(map);
+            const popupContent = `
+                <b>${itemName} メモ:</b> ${displayMemo}<br>
+                <button class="delete-button" onclick="deletePin(${lat}, ${lng})">このピンを削除</button>
+            `;
+            marker.bindPopup(popupContent);
+            markers.push(marker);
+        };
+
+
+        map.on('click', function(e) {
+            tempLatLng = e.latlng;
+            document.getElementById('icon-selection').style.display = 'block';
+        });
+
+
+        // ======== 🔽 現在地取得機能（改善版） 🔽 ========
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    const accuracy = position.coords.accuracy; // 誤差（メートル）を取得
+
+                    // 現在地マーカーを作成
+                    const currentLocationMarker = L.circleMarker([lat, lng], {
+                        radius: 8,
+                        color: "blue",
+                        fillColor: "#3f51b5",
+                        fillOpacity: 0.8
+                    }).addTo(map);
+
+                    // 誤差の範囲を円で表示
+                    const accuracyCircle = L.circle([lat, lng], {
+                        radius: accuracy, // 取得した誤差を半径に設定
+                        color: "#1e88e5",
+                        fillColor: "#42a5f5",
+                        fillOpacity: 0.2,
+                        weight: 1
+                    }).addTo(map);
+
+                    // ポップアップに精度情報を追加
+                    currentLocationMarker.bindPopup(`📍現在地<br>（誤差: 約${Math.round(accuracy)}m）`);
+                    
+                    // 現在地と誤差の円が収まるように地図の表示範囲を調整
+                    map.fitBounds(accuracyCircle.getBounds());
+                },
+                (error) => {
+                    console.warn("現在地を取得できませんでした:", error.message);
+                    // エラー時にも三宮を表示したままにする
+                    alert("現在地の取得に失敗しました。");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        } else {
+            alert("お使いのブラウザは位置情報をサポートしていません。");
+        }
+        // ======== 🔼 ここまで 🔼 ========
+    </script>
+</body>
+</html>
